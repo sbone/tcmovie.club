@@ -46,10 +46,16 @@ export async function collectSource(source: SourceId, http: Http, firstDate: str
   };
   await http.checkRobots();
   switch (source) {
-    case "trylon":
-      results.push(parseTrylon(await get("/feed/my-calendar-google/", "calendar")));
-      warn("Calendar feed only; known coverage gaps remain unverified. No manual corrections are applied.");
+    case "trylon": {
+      const query = new URLSearchParams({ yr: firstDate.slice(0, 4), month: String(Number(firstDate.slice(5, 7))) });
+      if (firstDate.slice(0, 7) !== lastDate.slice(0, 7)) {
+        query.set("nyr", lastDate.slice(0, 4));
+        query.set("nmonth", String(Number(lastDate.slice(5, 7))));
+      }
+      results.push(parseTrylon(await get(`/feed/my-calendar-ics/?${query}`, "calendar")));
+      warn("Calendar export only; check the venue for ticket availability.");
       break;
+    }
     case "heights": {
       const home = await get("/");
       results.push(parseHeights(home));

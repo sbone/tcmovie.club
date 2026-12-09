@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { collect } from "../dist/collect.js";
+import { collectSource } from "../dist/sources/collect.js";
 import { createHttp, readHttp, userAgent, dayMs } from "../dist/http.js";
 import { acceptSource, emptySource, readSource } from "../dist/store.js";
 import { loadCapturedSource } from "../dist/captures.js";
@@ -21,7 +22,7 @@ for (const source of ["heights", "riverview", "parkway"]) {
     fixtures.set(metadata.sourceUrl, await read(source, name.replace(".metadata.json", ".html")));
   }
 }
-fixtures.set("https://www.trylon.org/feed/my-calendar-google/", await read("trylon", "calendar.ics"));
+const trylonCalendar = await read("trylon", "calendar.ics");
 const mainCalendar = JSON.parse(await read("main", "calendar.json"));
 const mann = await readFile("test/fixtures/mann/grandview-day2.html", "utf8");
 const mannFor = (venue, day) => mann
@@ -40,6 +41,7 @@ function fakeClock() {
     assert.match(init.headers["User-Agent"], /tc-movie-cal/);
     const path = new URL(url).pathname;
     let body = path === "/robots.txt" ? "User-agent: *\nDisallow:\n" : fixtures.get(url);
+    if (path === "/feed/my-calendar-ics/") body = trylonCalendar;
     if (path === "/wp-json/gecko-theme/v1/calendar-events") {
       const q = new URL(url).searchParams;
       body = JSON.stringify({ events: mainCalendar.events.filter(group =>
@@ -71,6 +73,7 @@ test("collector discovers sources, rotates bounded details, preserves failures, 
     const fake = fakeClock();
     const first = await collect(options, fake.clock);
     assert.equal(first.failed, false);
+    assert.ok(fake.calls.some(call => call.url === "https://www.trylon.org/feed/my-calendar-ics/?yr=2026&month=9&nyr=2026&nmonth=10"));
     assert.equal(fake.calls.some(call => call.url.includes("manntheatres.com")), false);
     for (const source of ["grandview", "highland"]) {
       assert.equal(first.requests.find(item => item.sourceId === source).count, 0);
@@ -141,6 +144,25 @@ test("collector discovers sources, rotates bounded details, preserves failures, 
     assert.equal(review.review, true, "new parser failures are eligible for LLM review");
     assert.ok(review.count > 0);
     assert.deepEqual((await readSource(storage, "heights")).state.lastGood, updated.state.snapshot);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("Trylon uses the dated export for the published window, including December rollover", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tc-trylon-export-"));
+  try {
+    for (const [date, query] of [
+      ["2026-12-08", "yr=2026&month=12"],
+      ["2026-12-22", "yr=2026&month=12&nyr=2027&nmonth=1"],
+    ]) {
+      const fake = fakeClock();
+      const http = createHttp("trylon", agent, await readHttp(directory, "trylon"), async () => {}, fake.clock);
+      const capture = await collectSource("trylon", http, date);
+      assert.equal(capture.result.kind, "ok");
+      assert.deepEqual(fake.calls.map(call => call.url), [
+        "https://www.trylon.org/robots.txt", `https://www.trylon.org/feed/my-calendar-ics/?${query}`,
+      ]);
+      await assert.rejects(http.request("/feed/my-calendar-ics/?yr=2026&month=12&nyr=2027&nmonth=2", "calendar"), /Unapproved/);
+    }
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

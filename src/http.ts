@@ -54,6 +54,13 @@ export class CollectionError extends Error {
 function allowedPath(source: SourceId, url: URL): boolean {
   if (url.origin !== origins[source] || url.username || url.password) return false;
   if (url.pathname === "/robots.txt") return !url.search;
+  if (source === "trylon") {
+    if (url.pathname !== "/feed/my-calendar-ics/") return false;
+    const months = url.search.match(/^\?yr=(\d{4})&month=([1-9]|1[0-2])(?:&nyr=(\d{4})&nmonth=([1-9]|1[0-2]))?$/);
+    if (!months) return false;
+    if (!months[3]) return true;
+    return (Number(months[3]) - Number(months[1])) * 12 + Number(months[4]) - Number(months[2]) === 1;
+  }
   if (source === "main") {
     const q = url.searchParams;
     const start = q.get("start_date") ?? "", end = q.get("end_date") ?? "";
@@ -71,7 +78,6 @@ function allowedPath(source: SourceId, url: URL): boolean {
   }
   if (url.search) return false;
   switch (source) {
-    case "trylon": return url.pathname === "/feed/my-calendar-google/";
     case "heights": return /^\/(?:calendar(?:\/[a-z]+\/\d{4})?\/?)?$/.test(url.pathname);
     case "riverview": return /^\/(?:specialscreening\/?|base\/index\/\d{4}-\d{2}-\d{2})?$/.test(url.pathname);
     case "parkway": return /^\/(?:movies\/?|all-events\/[^/]+\/?)$/.test(url.pathname);

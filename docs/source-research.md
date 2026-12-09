@@ -55,6 +55,20 @@ unchanged. The scheduled refresh still runs once daily; request windows, budgets
 robots checks, access pauses, conditional requests, and backoff remain in force.
 No theater requests were made to change this policy.
 
+### Trylon calendar recovery — December 8, 2026
+
+Trylon’s WordPress calendar plugin builds the Google subscription from recently
+added events. Its ICS export selects by screening month. On December 2 the
+subscription supplied only two screenings for the site’s two-week window.
+The December ICS export contained 57 screenings. All 31 occurrence IDs for
+December 8–21 matched Trylon’s public calendar. The export omits some sold-out
+labels that appear on the theater website.
+
+Live collection now requests the month containing the first Chicago screening
+date and includes the following month in the same request when needed. A live
+December–January export covered the year boundary. The existing parser,
+freshness checks, and schedule-drop guard apply to the dated export.
+
 ## Heights — September 29, 2026
 
 [Robots](https://www.heightstheater.com/robots.txt) returned 200 and did not disallow
